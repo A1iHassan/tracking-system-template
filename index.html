@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Architectural Entity Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        --floor-blue-dark: #1e293b;
+        --floor-blue-mid: #334155;
+        --floor-blue-light: #94a3b8;
+        --entity-red: #ef4444;
+        --entity-highlight: #60a5fa;
+      }
+
+      body {
+        background-color: #0f172a;
+        color: #f1f5f9;
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+      }
+
+      .floor-plan-container {
+        background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+        position: relative;
+        overflow: hidden;
+        border: 1px solid #334155;
+        border-radius: 12px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      }
+
+      .entity-group {
+        cursor: pointer;
+        transition: opacity 0.3s;
+      }
+
+      .entity-group:hover .entity-dot {
+        fill: #ffffff;
+        filter: drop-shadow(0 0 12px rgba(255, 255, 255, 1));
+      }
+
+      .entity-dot {
+        fill: var(--entity-red);
+        filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.8));
+        transition: fill 0.2s, filter 0.2s;
+      }
+
+      .entity-pulse {
+        fill: var(--entity-red);
+        opacity: 0.4;
+        animation: pulse 2s infinite ease-out;
+      }
+
+      .paused .entity-pulse {
+        animation-play-state: paused;
+      }
+
+      .entity-group.selected .entity-dot {
+        fill: var(--entity-highlight);
+        filter: drop-shadow(0 0 12px var(--entity-highlight));
+      }
+
+      .entity-group.selected .entity-pulse {
+        fill: var(--entity-highlight);
+      }
+
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+          opacity: 0.4;
+        }
+        100% {
+          transform: scale(3);
+          opacity: 0;
+        }
+      }
+
+      .grid-lines {
+        stroke: rgba(148, 163, 184, 0.05);
+        stroke-width: 1;
+      }
+
+      .wall {
+        stroke: #64748b;
+        stroke-width: 3;
+        fill: rgba(30, 41, 59, 0.8);
+      }
+
+      .room-label {
+        fill: #94a3b8;
+        font-size: 14px;
+        font-weight: 500;
+        pointer-events: none;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .entity-id-label {
+        fill: white;
+        font-size: 10px;
+        font-family: "Monaco", "Consolas", monospace;
+        font-weight: bold;
+        text-shadow: 0 0 4px black;
+        pointer-events: none;
+      }
+
+      .control-panel {
+        background: rgba(15, 23, 42, 0.8);
+        backdrop-filter: blur(10px);
+        border-left: 1px solid #334155;
+      }
+
+      .stat-card {
+        background: rgba(30, 41, 59, 0.5);
+        border: 1px solid #475569;
+        border-radius: 8px;
+      }
+
+      .details-panel {
+        background: rgba(30, 41, 59, 0.8);
+        border: 1px solid var(--entity-highlight);
+        box-shadow: 0 0 15px rgba(96, 165, 250, 0.2);
+      }
+
+      /* Scrollbar styling */
+      ::-webkit-scrollbar {
+        width: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #334155;
+        border-radius: 10px;
+      }
+
+      .overlay-status {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        background: rgba(0, 0, 0, 0.6);
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body class="flex h-screen w-screen">
+    <!-- Main Viewport -->
+    <main class="flex-grow p-6 flex flex-col">
+      <header class="mb-6 flex justify-between items-center">
+        <div>
+          <h1 class="text-2xl font-bold text-white">Live Facility Tracking</h1>
+          <p class="text-slate-400 text-sm">
+            Real-time spatial telemetry & entity mapping
+          </p>
+        </div>
+        <div class="flex gap-3">
+          <button
+            id="toggleSim"
+            class="flex items-center gap-2 px-5 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg transition-all font-bold shadow-lg shadow-red-900/20 active:scale-95"
+          >
+            <span id="pauseIcon">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="6" y="4" width="4" height="16"></rect>
+                <rect x="14" y="4" width="4" height="16"></rect>
+              </svg>
+            </span>
+            <span id="btnText">FREEZE TRACKING</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="floor-plan-container flex-grow relative" id="stage">
+        <div id="pauseOverlay" class="overlay-status hidden text-red-400">
+          <div class="w-2 h-2 rounded-full bg-red-500"></div>
+          SYSTEM FROZEN
+        </div>
+
+        <svg
+          id="floorSVG"
+          width="100%"
+          height="100%"
+          viewBox="0 0 1000 600"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <defs>
+            <pattern
+              id="grid"
+              width="40"
+              height="40"
+              patternUnits="userSpaceOnUse"
+            >
+              <path d="M 40 0 L 0 0 0 40" fill="none" class="grid-lines" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#grid)" />
+
+          <path class="wall" d="M 50,50 L 950,50 L 950,550 L 50,550 Z" />
+          <line class="wall" x1="300" y1="50" x2="300" y2="250" />
+          <line class="wall" x1="50" y1="250" x2="300" y2="250" />
+          <line class="wall" x1="300" y1="350" x2="300" y2="550" />
+          <line class="wall" x1="50" y1="350" x2="300" y2="350" />
+          <line class="wall" x1="700" y1="50" x2="700" y2="550" />
+          <line class="wall" x1="700" y1="300" x2="950" y2="300" />
+
+          <text x="175" y="150" text-anchor="middle" class="room-label">
+            Office Alpha
+          </text>
+          <text x="175" y="450" text-anchor="middle" class="room-label">
+            Conference
+          </text>
+          <text x="500" y="300" text-anchor="middle" class="room-label">
+            Main Corridor
+          </text>
+          <text x="825" y="175" text-anchor="middle" class="room-label">
+            R&D Lab
+          </text>
+          <text x="825" y="425" text-anchor="middle" class="room-label">
+            Storage
+          </text>
+
+          <g id="entityLayer"></g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- Sidebar Info Panel -->
+    <aside class="w-80 control-panel p-6 flex flex-col gap-6 overflow-y-auto">
+      <section>
+        <h2
+          class="text-sm font-semibold uppercase text-slate-500 mb-4 tracking-wider"
+        >
+          System Status
+        </h2>
+        <div class="stat-card p-4">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-slate-400 text-xs">Feed Status</span>
+            <span class="text-emerald-400 text-xs font-mono" id="activeCount"
+              >ONLINE</span
+            >
+          </div>
+          <div class="text-2xl font-bold" id="totalEntities">8 Entities</div>
+        </div>
+      </section>
+
+      <!-- Dynamic Entity Details Section -->
+      <section id="detailsContainer" class="hidden">
+        <h2
+          class="text-sm font-semibold uppercase text-blue-400 mb-4 tracking-wider flex justify-between"
+        >
+          Entity Metadata
+          <button id="closeDetails" class="text-slate-500 hover:text-white">
+            ✕
+          </button>
+        </h2>
+        <div class="details-panel p-4 rounded-lg space-y-3 text-sm">
+          <div class="flex justify-between">
+            <span class="text-slate-400">Target ID:</span>
+            <span id="detId" class="font-mono text-white font-bold">#0000</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Location:</span>
+            <span id="detZone" class="text-blue-300">N/A</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Description:</span>
+            <span id="detZone" class="text-blue-300 max-w-36 text-end"
+              >Data that describes the tag/device and his holder</span
+            >
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Velocity:</span>
+            <span id="detSpeed" class="text-white">0.0m/s</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-400">Coordinates:</span>
+            <span id="detCoords" class="font-mono text-xs">0, 0</span>
+          </div>
+          <div class="pt-2 border-t border-slate-700 flex items-center gap-2">
+            <div
+              id="telemetryPulse"
+              class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
+            ></div>
+            <span id="telemetryText" class="text-xs text-slate-400 italic"
+              >Receiving Telemetry...</span
+            >
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2
+          class="text-sm font-semibold uppercase text-slate-500 mb-4 tracking-wider"
+        >
+          Live Log
+        </h2>
+        <div
+          id="log"
+          class="text-[10px] font-mono text-slate-400 h-48 overflow-y-auto space-y-2 pr-2"
+        >
+          <div>[00:00:00] System Initialized...</div>
+        </div>
+      </section>
+      <section class="mt-auto pt-4 border-t border-slate-800">
+        <div class="stat-card p-3">
+          <p class="text-[10px] text-slate-400 mb-2 uppercase tracking-tight">
+            Visual Indicator Scale
+          </p>
+          <input
+            type="range"
+            id="sizeSlider"
+            class="w-full accent-blue-500"
+            min="2"
+            max="15"
+            step="1"
+            value="5"
+          />
+        </div>
+      </section>
+    </aside>
+
+    <script>
+      const entityLayer = document.getElementById("entityLayer");
+      const logContainer = document.getElementById("log");
+      const activeCountEl = document.getElementById("activeCount");
+      const toggleBtn = document.getElementById("toggleSim");
+      const sizeSlider = document.getElementById("sizeSlider");
+      const pauseOverlay = document.getElementById("pauseOverlay");
+      const btnText = document.getElementById("btnText");
+      const pauseIcon = document.getElementById("pauseIcon");
+
+      const detailsContainer = document.getElementById("detailsContainer");
+      const detId = document.getElementById("detId");
+      const detZone = document.getElementById("detZone");
+      const detSpeed = document.getElementById("detSpeed");
+      const detCoords = document.getElementById("detCoords");
+      const closeDetails = document.getElementById("closeDetails");
+
+      let isRunning = true;
+      let entities = [];
+      let selectedEntity = null;
+      const ENTITY_COUNT = 8;
+
+      const zones = [
+        { name: "Office Alpha", x: [80, 270], y: [80, 220] },
+        { name: "Conference", x: [80, 270], y: [380, 520] },
+        { name: "Main Corridor", x: [330, 670], y: [80, 520] },
+        { name: "R&D Lab", x: [730, 920], y: [80, 270] },
+        { name: "Storage", x: [730, 920], y: [330, 520] },
+      ];
+
+      class Entity {
+        constructor() {
+          this.id = Math.floor(1000 + Math.random() * 9000);
+          this.currentZone = zones[Math.floor(Math.random() * zones.length)];
+          this.x = this.getRandomInZone("x");
+          this.y = this.getRandomInZone("y");
+          this.targetX = this.x;
+          this.targetY = this.y;
+          this.baseSpeed = 0.5 + Math.random() * 0.5;
+          this.createDOM();
+          addLog(`Entity #${this.id} detected in ${this.currentZone.name}`);
+        }
+
+        getRandomInZone(axis) {
+          const range = this.currentZone[axis];
+          return range[0] + Math.random() * (range[1] - range[0]);
+        }
+
+        createDOM() {
+          const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+          g.setAttribute("class", "entity-group");
+
+          const pulse = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "circle"
+          );
+          pulse.setAttribute("r", "8");
+          pulse.setAttribute("class", "entity-pulse");
+
+          const core = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "circle"
+          );
+          core.setAttribute("r", "5");
+          core.setAttribute("class", "entity-dot");
+
+          const text = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "text"
+          );
+          text.setAttribute("y", "-12");
+          text.setAttribute("text-anchor", "middle");
+          text.setAttribute("class", "entity-id-label");
+          text.textContent = `#${this.id}`;
+
+          g.appendChild(pulse);
+          g.appendChild(core);
+          g.appendChild(text);
+
+          g.addEventListener("click", (e) => {
+            e.stopPropagation();
+            this.select();
+          });
+
+          this.element = g;
+          entityLayer.appendChild(g);
+          this.updatePosition();
+
+          this.pulse = pulse;
+          this.core = core;
+          this.label = text;
+        }
+
+        select() {
+          if (selectedEntity) {
+            selectedEntity.element.classList.remove("selected");
+          }
+          selectedEntity = this;
+          this.element.classList.add("selected");
+          detailsContainer.classList.remove("hidden");
+          this.updateDetails();
+          addLog(`Focusing Telemetry: ID #${this.id}`);
+        }
+
+        updateSize() {
+          const radius = parseFloat(sizeSlider.value);
+          this.core.setAttribute("r", radius);
+          this.pulse.setAttribute("r", radius * 1.6);
+          this.label.setAttribute("y", -(radius + 8));
+        }
+
+        updateDetails() {
+          if (selectedEntity === this) {
+            detId.textContent = `#${this.id}`;
+            detZone.textContent = this.currentZone.name;
+            detSpeed.textContent = isRunning
+              ? this.baseSpeed.toFixed(2) + " units/s"
+              : "0.00 units/s (Frozen)";
+            detCoords.textContent = `${Math.round(this.x)}, ${Math.round(
+              this.y
+            )}`;
+          }
+        }
+
+        updatePosition() {
+          this.element.setAttribute(
+            "transform",
+            `translate(${this.x}, ${this.y})`
+          );
+          if (selectedEntity === this) this.updateDetails();
+        }
+
+        move() {
+          if (!isRunning) return;
+
+          const globalSpeed = parseFloat(this.baseSpeed);
+          const dx = this.targetX - this.x;
+          const dy = this.targetY - this.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < 5) {
+            if (Math.random() > 0.985) {
+              this.currentZone =
+                zones[Math.floor(Math.random() * zones.length)];
+              addLog(`ID #${this.id}: Entering ${this.currentZone.name}`);
+            }
+            this.targetX = this.getRandomInZone("x");
+            this.targetY = this.getRandomInZone("y");
+          } else {
+            const moveStep = this.baseSpeed * globalSpeed;
+            this.x += (dx / dist) * moveStep;
+            this.y += (dy / dist) * moveStep;
+          }
+          this.updatePosition();
+        }
+      }
+
+      function addLog(msg) {
+        if (!isRunning && msg.indexOf("---") === -1) return; // Prevent logs during pause unless system log
+
+        const now = new Date();
+        const time =
+          now.getHours().toString().padStart(2, "0") +
+          ":" +
+          now.getMinutes().toString().padStart(2, "0") +
+          ":" +
+          now.getSeconds().toString().padStart(2, "0");
+
+        const div = document.createElement("div");
+        div.className =
+          "border-l border-blue-500/30 pl-2 py-1 hover:bg-white/5 transition-colors";
+        div.innerHTML = `<span class="text-blue-400">[${time}]</span> ${msg}`;
+        logContainer.prepend(div);
+        if (logContainer.childNodes.length > 50)
+          logContainer.lastChild.remove();
+      }
+
+      // Initialize
+      for (let i = 0; i < ENTITY_COUNT; i++) {
+        entities.push(new Entity());
+      }
+
+      function animate() {
+        entities.forEach((e) => e.move());
+        requestAnimationFrame(animate);
+      }
+
+      // UI Listeners
+      toggleBtn.addEventListener("click", () => {
+        isRunning = !isRunning;
+
+        if (isRunning) {
+          // Resume State
+          btnText.textContent = "FREEZE TRACKING";
+          toggleBtn.className =
+            "flex items-center gap-2 px-5 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg transition-all font-bold shadow-lg shadow-red-900/20 active:scale-95";
+          pauseIcon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>`;
+          activeCountEl.textContent = "ONLINE";
+          activeCountEl.className = "text-emerald-400 text-xs font-mono";
+          pauseOverlay.classList.add("hidden");
+          document.getElementById("floorSVG").classList.remove("paused");
+          document
+            .getElementById("telemetryPulse")
+            ?.classList.add("animate-pulse");
+          document
+            .getElementById("telemetryText")
+            ?.classList.remove("text-red-400");
+          addLog("--- Global Tracking Resumed ---");
+        } else {
+          // Pause State
+          btnText.textContent = "RESUME FEED";
+          toggleBtn.className =
+            "flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg transition-all font-bold shadow-lg shadow-emerald-900/20 active:scale-95";
+          pauseIcon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>`;
+          activeCountEl.textContent = "SUSPENDED";
+          activeCountEl.className = "text-red-400 text-xs font-mono";
+          pauseOverlay.classList.remove("hidden");
+          document.getElementById("floorSVG").classList.add("paused");
+          document
+            .getElementById("telemetryPulse")
+            ?.classList.remove("animate-pulse");
+          document
+            .getElementById("telemetryText")
+            ?.classList.add("text-red-400");
+          addLog("--- Global Tracking Suspended ---");
+        }
+
+        if (selectedEntity) selectedEntity.updateDetails();
+      });
+
+      closeDetails.addEventListener("click", () => {
+        detailsContainer.classList.add("hidden");
+        if (selectedEntity) selectedEntity.element.classList.remove("selected");
+        selectedEntity = null;
+      });
+
+      sizeSlider.addEventListener("input", () => {
+        entities.forEach((e) => e.updateSize());
+        // Optionally log scale changes if meaningful
+      });
+
+      window.onload = animate;
+    </script>
+  </body>
+</html>
