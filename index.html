@@ -3,8 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Architectural Entity Tracker</title>
+    <title>TrackSpace Hero</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
     <style>
       :root {
         --floor-blue-dark: #1e293b;
@@ -13,14 +17,20 @@
         --entity-red: #ef4444;
         --entity-highlight: #60a5fa;
       }
-
-      body {
-        background-color: #0f172a;
-        color: #f1f5f9;
-        font-family: "Inter", system-ui, -apple-system, sans-serif;
-        overflow: hidden;
+      html {
+        scroll-behavior: smooth;
       }
-
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      /* Custom radial gradient for that "deep" dark look */
+      .bg-custom-dark {
+        background: radial-gradient(circle at center, #111827 0%, #030712 100%);
+      }
+      /* Custom glow for the primary button */
+      .shadow-glow {
+        box-shadow: 0 0 20px rgba(14, 165, 233, 0.4);
+      }
       .floor-plan-container {
         background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
         position: relative;
@@ -28,6 +38,14 @@
         border: 1px solid #334155;
         border-radius: 12px;
         box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      }
+
+      .demo {
+        background-color: #0f172a;
+        color: #f1f5f9;
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        overflow: hidden;
+        scale: 75%;
       }
 
       .entity-group {
@@ -152,191 +170,670 @@
       }
     </style>
   </head>
-  <body class="flex h-screen w-screen">
-    <!-- Main Viewport -->
-    <main class="flex-grow p-6 flex flex-col">
-      <header class="mb-6 flex justify-between items-center">
-        <div>
-          <h1 class="text-2xl font-bold text-white">Live Facility Tracking</h1>
-          <p class="text-slate-400 text-sm">
-            Real-time spatial telemetry & entity mapping
-          </p>
-        </div>
-        <div class="flex gap-3">
-          <button
-            id="toggleSim"
-            class="flex items-center gap-2 px-5 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg transition-all font-bold shadow-lg shadow-red-900/20 active:scale-95"
+  <body class="bg-custom-dark text-white min-h-screen">
+    <nav class="flex items-center justify-between px-10 py-6">
+      <div class="flex items-center gap-2 font-bold text-xl tracking-tight">
+        <div class="bg-sky-900/50 p-1.5 rounded-lg border border-sky-500/30">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="w-5 h-5 text-sky-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
           >
-            <span id="pauseIcon">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect x="6" y="4" width="4" height="16"></rect>
-                <rect x="14" y="4" width="4" height="16"></rect>
-              </svg>
-            </span>
-            <span id="btnText">FREEZE TRACKING</span>
-          </button>
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+            />
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+            />
+          </svg>
         </div>
-      </header>
+        TrackSpace
+      </div>
+    </nav>
 
-      <div class="floor-plan-container flex-grow relative" id="stage">
-        <div id="pauseOverlay" class="overlay-status hidden text-red-400">
-          <div class="w-2 h-2 rounded-full bg-red-500"></div>
-          SYSTEM FROZEN
-        </div>
-
+    <main
+      class="flex flex-col items-center justify-center text-center px-4 pt-32 pb-20"
+    >
+      <div
+        class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-sky-500/20 bg-sky-500/5 text-sky-400 text-sm font-medium mb-10"
+      >
         <svg
-          id="floorSVG"
-          width="100%"
-          height="100%"
-          viewBox="0 0 1000 600"
-          preserveAspectRatio="xMidYMid meet"
+          xmlns="http://www.w3.org/2000/svg"
+          class="w-4 h-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
         >
-          <defs>
-            <pattern
-              id="grid"
-              width="40"
-              height="40"
-              patternUnits="userSpaceOnUse"
-            >
-              <path d="M 40 0 L 0 0 0 40" fill="none" class="grid-lines" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#grid)" />
-
-          <path class="wall" d="M 50,50 L 950,50 L 950,550 L 50,550 Z" />
-          <line class="wall" x1="300" y1="50" x2="300" y2="250" />
-          <line class="wall" x1="50" y1="250" x2="300" y2="250" />
-          <line class="wall" x1="300" y1="350" x2="300" y2="550" />
-          <line class="wall" x1="50" y1="350" x2="300" y2="350" />
-          <line class="wall" x1="700" y1="50" x2="700" y2="550" />
-          <line class="wall" x1="700" y1="300" x2="950" y2="300" />
-
-          <text x="175" y="150" text-anchor="middle" class="room-label">
-            Office Alpha
-          </text>
-          <text x="175" y="450" text-anchor="middle" class="room-label">
-            Conference
-          </text>
-          <text x="500" y="300" text-anchor="middle" class="room-label">
-            Main Corridor
-          </text>
-          <text x="825" y="175" text-anchor="middle" class="room-label">
-            R&D Lab
-          </text>
-          <text x="825" y="425" text-anchor="middle" class="room-label">
-            Storage
-          </text>
-
-          <g id="entityLayer"></g>
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
         </svg>
+        Real-Time Indoor Positioning
+      </div>
+
+      <h1
+        class="text-5xl md:text-7xl font-bold tracking-tight max-w-5xl leading-[1.1] mb-8"
+      >
+        Track Every Asset.
+        <span class="text-sky-400"
+          >Every<br class="hidden md:block" />
+          Moment.</span
+        >
+        Every Space.
+      </h1>
+
+      <p
+        class="text-gray-400 text-lg md:text-xl max-w-2xl leading-relaxed mb-12"
+      >
+        Enterprise-grade indoor location tracking powered by MQTT. Monitor
+        assets, set geofences, and receive instant alerts—all visualized on your
+        custom floor plans.
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-4">
+        <a
+          href="#demo"
+          class="bg-sky-500 hover:bg-sky-400 text-black font-bold px-8 py-4 rounded-xl inline-flex items-center justify-center gap-2 shadow-glow transition-all cursor-pointer"
+        >
+          See the working Demo
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="lucide lucide-arrow-down-icon lucide-arrow-down"
+          >
+            <path d="M12 5v14" />
+            <path d="m19 12-7 7-7-7" />
+          </svg>
+        </a>
       </div>
     </main>
 
-    <!-- Sidebar Info Panel -->
-    <aside class="w-80 control-panel p-6 flex flex-col gap-6 overflow-y-auto">
-      <section>
-        <h2
-          class="text-sm font-semibold uppercase text-slate-500 mb-4 tracking-wider"
-        >
-          System Status
-        </h2>
-        <div class="stat-card p-4">
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-slate-400 text-xs">Feed Status</span>
-            <span class="text-emerald-400 text-xs font-mono" id="activeCount"
-              >ONLINE</span
-            >
+    <div class="flex h-screen w-screen demo" id="demo">
+      <!-- Main Viewport -->
+      <main class="flex-grow p-6 flex flex-col">
+        <header class="mb-6 flex justify-between items-center">
+          <div>
+            <h1 class="text-2xl font-bold text-white">
+              Live Facility Tracking
+            </h1>
+            <p class="text-slate-400 text-sm">
+              Real-time spatial telemetry & entity mapping
+            </p>
           </div>
-          <div class="text-2xl font-bold" id="totalEntities">8 Entities</div>
-        </div>
-      </section>
+          <div class="flex gap-3">
+            <button
+              id="toggleSim"
+              class="flex items-center gap-2 px-5 py-2.5 bg-red-600 hover:bg-red-500 rounded-lg transition-all font-bold shadow-lg shadow-red-900/20 active:scale-95"
+            >
+              <span id="pauseIcon">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="6" y="4" width="4" height="16"></rect>
+                  <rect x="14" y="4" width="4" height="16"></rect>
+                </svg>
+              </span>
+              <span id="btnText">FREEZE TRACKING</span>
+            </button>
+          </div>
+        </header>
 
-      <!-- Dynamic Entity Details Section -->
-      <section id="detailsContainer" class="hidden">
-        <h2
-          class="text-sm font-semibold uppercase text-blue-400 mb-4 tracking-wider flex justify-between"
-        >
-          Entity Metadata
-          <button id="closeDetails" class="text-slate-500 hover:text-white">
-            ✕
-          </button>
-        </h2>
-        <div class="details-panel p-4 rounded-lg space-y-3 text-sm">
-          <div class="flex justify-between">
-            <span class="text-slate-400">Target ID:</span>
-            <span id="detId" class="font-mono text-white font-bold">#0000</span>
+        <div class="floor-plan-container flex-grow relative" id="stage">
+          <div id="pauseOverlay" class="overlay-status hidden text-red-400">
+            <div class="w-2 h-2 rounded-full bg-red-500"></div>
+            SYSTEM FROZEN
           </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Location:</span>
-            <span id="detZone" class="text-blue-300">N/A</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Description:</span>
-            <span id="detZone" class="text-blue-300 max-w-36 text-end"
-              >Data that describes the tag/device and his holder</span
-            >
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Velocity:</span>
-            <span id="detSpeed" class="text-white">0.0m/s</span>
-          </div>
-          <div class="flex justify-between">
-            <span class="text-slate-400">Coordinates:</span>
-            <span id="detCoords" class="font-mono text-xs">0, 0</span>
-          </div>
-          <div class="pt-2 border-t border-slate-700 flex items-center gap-2">
-            <div
-              id="telemetryPulse"
-              class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
-            ></div>
-            <span id="telemetryText" class="text-xs text-slate-400 italic"
-              >Receiving Telemetry...</span
-            >
-          </div>
-        </div>
-      </section>
 
-      <section>
-        <h2
-          class="text-sm font-semibold uppercase text-slate-500 mb-4 tracking-wider"
-        >
-          Live Log
-        </h2>
-        <div
-          id="log"
-          class="text-[10px] font-mono text-slate-400 h-48 overflow-y-auto space-y-2 pr-2"
-        >
-          <div>[00:00:00] System Initialized...</div>
+          <svg
+            id="floorSVG"
+            width="100%"
+            height="100%"
+            viewBox="0 0 1000 600"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            <defs>
+              <pattern
+                id="grid"
+                width="40"
+                height="40"
+                patternUnits="userSpaceOnUse"
+              >
+                <path d="M 40 0 L 0 0 0 40" fill="none" class="grid-lines" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#grid)" />
+
+            <path class="wall" d="M 50,50 L 950,50 L 950,550 L 50,550 Z" />
+            <line class="wall" x1="300" y1="50" x2="300" y2="250" />
+            <line class="wall" x1="50" y1="250" x2="300" y2="250" />
+            <line class="wall" x1="300" y1="350" x2="300" y2="550" />
+            <line class="wall" x1="50" y1="350" x2="300" y2="350" />
+            <line class="wall" x1="700" y1="50" x2="700" y2="550" />
+            <line class="wall" x1="700" y1="300" x2="950" y2="300" />
+
+            <text x="175" y="150" text-anchor="middle" class="room-label">
+              Office Alpha
+            </text>
+            <text x="175" y="450" text-anchor="middle" class="room-label">
+              Conference
+            </text>
+            <text x="500" y="300" text-anchor="middle" class="room-label">
+              Main Corridor
+            </text>
+            <text x="825" y="175" text-anchor="middle" class="room-label">
+              R&D Lab
+            </text>
+            <text x="825" y="425" text-anchor="middle" class="room-label">
+              Storage
+            </text>
+
+            <g id="entityLayer"></g>
+          </svg>
         </div>
-      </section>
-      <section class="mt-auto pt-4 border-t border-slate-800">
-        <div class="stat-card p-3">
-          <p class="text-[10px] text-slate-400 mb-2 uppercase tracking-tight">
-            Visual Indicator Scale
+      </main>
+
+      <!-- Sidebar Info Panel -->
+      <aside class="w-80 control-panel p-6 flex flex-col gap-6 overflow-y-auto">
+        <section>
+          <h2
+            class="text-sm font-semibold uppercase text-slate-500 mb-4 tracking-wider"
+          >
+            System Status
+          </h2>
+          <div class="stat-card p-4">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-slate-400 text-xs">Feed Status</span>
+              <span class="text-emerald-400 text-xs font-mono" id="activeCount"
+                >ONLINE</span
+              >
+            </div>
+            <div class="text-2xl font-bold" id="totalEntities">8 Entities</div>
+          </div>
+        </section>
+
+        <!-- Dynamic Entity Details Section -->
+        <section id="detailsContainer" class="hidden">
+          <h2
+            class="text-sm font-semibold uppercase text-blue-400 mb-4 tracking-wider flex justify-between"
+          >
+            Entity Metadata
+            <button id="closeDetails" class="text-slate-500 hover:text-white">
+              ✕
+            </button>
+          </h2>
+          <div class="details-panel p-4 rounded-lg space-y-3 text-sm">
+            <div class="flex justify-between">
+              <span class="text-slate-400">Target ID:</span>
+              <span id="detId" class="font-mono text-white font-bold"
+                >#0000</span
+              >
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Location:</span>
+              <span id="detZone" class="text-blue-300">N/A</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Description:</span>
+              <span id="detZone" class="text-blue-300 max-w-36 text-end"
+                >Data that describes the tag/device and his holder</span
+              >
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Velocity:</span>
+              <span id="detSpeed" class="text-white">0.0m/s</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Coordinates:</span>
+              <span id="detCoords" class="font-mono text-xs">0, 0</span>
+            </div>
+            <div class="pt-2 border-t border-slate-700 flex items-center gap-2">
+              <div
+                id="telemetryPulse"
+                class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
+              ></div>
+              <span id="telemetryText" class="text-xs text-slate-400 italic"
+                >Receiving Telemetry...</span
+              >
+            </div>
+          </div>
+        </section>
+        <span class="text-slate-600">click on a dot to see meta data</span>
+        <section>
+          <h2
+            class="text-sm font-semibold uppercase text-slate-500 mb-4 tracking-wider"
+          >
+            Live Log
+          </h2>
+          <div
+            id="log"
+            class="text-[10px] font-mono text-slate-400 h-48 overflow-y-auto space-y-2 pr-2"
+          >
+            <div>[00:00:00] System Initialized...</div>
+          </div>
+        </section>
+        <section class="mt-auto pt-4 border-t border-slate-800">
+          <div class="stat-card p-3">
+            <p class="text-[10px] text-slate-400 mb-2 uppercase tracking-tight">
+              Visual Indicator Scale
+            </p>
+            <input
+              type="range"
+              id="sizeSlider"
+              class="w-full accent-blue-500"
+              min="2"
+              max="15"
+              step="1"
+              value="5"
+            />
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="bg-[#030712] py-24 px-6">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center mb-16">
+          <h2
+            class="text-sky-500 font-bold uppercase tracking-widest text-sm mb-4"
+          >
+            Platform Capabilities
+          </h2>
+          <h3 class="text-4xl md:text-5xl font-bold text-white mb-6">
+            Everything You Need for Indoor Tracking
+          </h3>
+          <p class="text-gray-400 text-lg max-w-3xl mx-auto">
+            A complete solution for real-time asset visibility, security
+            compliance, and spatial analytics.
           </p>
-          <input
-            type="range"
-            id="sizeSlider"
-            class="w-full accent-blue-500"
-            min="2"
-            max="15"
-            step="1"
-            value="5"
-          />
         </div>
-      </section>
-    </aside>
 
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            class="bg-[#0f172a]/30 border border-gray-800 p-8 rounded-2xl hover:border-sky-500/50 transition-colors group"
+          >
+            <div
+              class="w-12 h-12 bg-sky-500/10 border border-sky-500/20 rounded-lg flex items-center justify-center mb-6 group-hover:bg-sky-500/20 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-6 h-6 text-sky-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                />
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+                />
+              </svg>
+            </div>
+            <h4 class="text-xl font-bold text-white mb-3">
+              Real-Time Location Tracking
+            </h4>
+            <p class="text-gray-400 leading-relaxed text-sm">
+              Monitor assets and personnel positions with sub-meter accuracy.
+              MQTT-powered signals deliver instant location updates across your
+              entire facility.
+            </p>
+          </div>
+
+          <div
+            class="bg-[#0f172a]/30 border border-gray-800 p-8 rounded-2xl hover:border-sky-500/50 transition-colors group"
+          >
+            <div
+              class="w-12 h-12 bg-sky-500/10 border border-sky-500/20 rounded-lg flex items-center justify-center mb-6 group-hover:bg-sky-500/20 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-6 h-6 text-sky-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                />
+              </svg>
+            </div>
+            <h4 class="text-xl font-bold text-white mb-3">
+              Custom Floor Plan Mapping
+            </h4>
+            <p class="text-gray-400 leading-relaxed text-sm">
+              Upload your facility blueprints and define tracking zones with
+              precision. Create hierarchical spaces from buildings to individual
+              rooms.
+            </p>
+          </div>
+
+          <div
+            class="bg-[#0f172a]/30 border border-gray-800 p-8 rounded-2xl hover:border-sky-500/50 transition-colors group"
+          >
+            <div
+              class="w-12 h-12 bg-sky-500/10 border border-sky-500/20 rounded-lg flex items-center justify-center mb-6 group-hover:bg-sky-500/20 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-6 h-6 text-sky-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                />
+              </svg>
+            </div>
+            <h4 class="text-xl font-bold text-white mb-3">
+              Restricted Zone Monitoring
+            </h4>
+            <p class="text-gray-400 leading-relaxed text-sm">
+              Define security perimeters and receive instant alerts when
+              entities enter or exit restricted areas. Full audit trail for
+              compliance.
+            </p>
+          </div>
+
+          <div
+            class="bg-[#0f172a]/30 border border-gray-800 p-8 rounded-2xl hover:border-sky-500/50 transition-colors group"
+          >
+            <div
+              class="w-12 h-12 bg-sky-500/10 border border-sky-500/20 rounded-lg flex items-center justify-center mb-6 group-hover:bg-sky-500/20 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-6 h-6 text-sky-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                />
+              </svg>
+            </div>
+            <h4 class="text-xl font-bold text-white mb-3">
+              Smart Alert System
+            </h4>
+            <p class="text-gray-400 leading-relaxed text-sm">
+              Configure rule-based notifications for zone breaches, dwell time
+              violations, and anomaly detection. Multi-channel delivery via SMS,
+              email, or webhook.
+            </p>
+          </div>
+
+          <div
+            class="bg-[#0f172a]/30 border border-gray-800 p-8 rounded-2xl hover:border-sky-500/50 transition-colors group"
+          >
+            <div
+              class="w-12 h-12 bg-sky-500/10 border border-sky-500/20 rounded-lg flex items-center justify-center mb-6 group-hover:bg-sky-500/20 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-6 h-6 text-sky-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M13 10V3L4 14h7v7l9-11h-7z"
+                />
+              </svg>
+            </div>
+            <h4 class="text-xl font-bold text-white mb-3">
+              Low-Latency MQTT Protocol
+            </h4>
+            <p class="text-gray-400 leading-relaxed text-sm">
+              Enterprise-grade MQTT infrastructure ensures reliable signal
+              delivery with minimal latency. Built for industrial IoT
+              environments.
+            </p>
+          </div>
+
+          <div
+            class="bg-[#0f172a]/30 border border-gray-800 p-8 rounded-2xl hover:border-sky-500/50 transition-colors group"
+          >
+            <div
+              class="w-12 h-12 bg-sky-500/10 border border-sky-500/20 rounded-lg flex items-center justify-center mb-6 group-hover:bg-sky-500/20 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-6 h-6 text-sky-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                />
+              </svg>
+            </div>
+            <h4 class="text-xl font-bold text-white mb-3">
+              Analytics & Insights
+            </h4>
+            <p class="text-gray-400 leading-relaxed text-sm">
+              Visualize movement patterns, occupancy trends, and asset
+              utilization. Export reports and integrate with your business
+              intelligence tools.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="bg-[#030712] py-24 px-6 border-t border-gray-900">
+      <div class="max-w-4xl mx-auto">
+        <div class="text-center mb-20">
+          <h2
+            class="text-sky-500 font-bold uppercase tracking-widest text-sm mb-4"
+          >
+            Simple Setup
+          </h2>
+          <h3 class="text-4xl md:text-5xl font-bold text-white mb-6">
+            From Floor Plan to Live Tracking in Minutes
+          </h3>
+          <p class="text-gray-400 text-lg max-w-2xl mx-auto">
+            Get started quickly with our intuitive onboarding process.
+          </p>
+        </div>
+
+        <div class="relative">
+          <div
+            class="absolute left-8 top-0 bottom-0 w-px bg-sky-900/50 hidden md:block"
+          ></div>
+
+          <div class="space-y-16">
+            <div class="relative flex items-start gap-8 group">
+              <div
+                class="relative z-10 hidden md:flex items-center justify-center w-16 h-16 rounded-xl bg-[#0f172a] border border-gray-800 text-sky-400 transition-colors group-hover:border-sky-500/50"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-7 h-7"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                  />
+                </svg>
+                <span
+                  class="absolute -top-2 -right-2 w-6 h-6 bg-sky-500 text-black text-[10px] font-bold rounded-full flex items-center justify-center shadow-[0_0_10px_rgba(14,165,233,0.5)]"
+                  >01</span
+                >
+              </div>
+              <div class="flex-1 pt-2">
+                <h4 class="text-xl font-bold text-white mb-2">
+                  Upload Your Floor Plan
+                </h4>
+                <p class="text-gray-400 leading-relaxed max-w-xl">
+                  Import CAD files, PDFs, or images of your facility layout. Our
+                  system automatically scales and calibrates the coordinate
+                  system.
+                </p>
+              </div>
+            </div>
+
+            <div class="relative flex items-start gap-8 group">
+              <div
+                class="relative z-10 hidden md:flex items-center justify-center w-16 h-16 rounded-xl bg-[#0f172a] border border-gray-800 text-sky-400 transition-colors group-hover:border-sky-500/50"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  class="lucide lucide-radio-icon lucide-radio"
+                >
+                  <path d="M16.247 7.761a6 6 0 0 1 0 8.478" />
+                  <path d="M19.075 4.933a10 10 0 0 1 0 14.134" />
+                  <path d="M4.925 19.067a10 10 0 0 1 0-14.134" />
+                  <path d="M7.753 16.239a6 6 0 0 1 0-8.478" />
+                  <circle cx="12" cy="12" r="2" />
+                </svg>
+                <span
+                  class="absolute -top-2 -right-2 w-6 h-6 bg-sky-500 text-black text-[10px] font-bold rounded-full flex items-center justify-center shadow-[0_0_10px_rgba(14,165,233,0.5)]"
+                  >02</span
+                >
+              </div>
+              <div class="flex-1 pt-2">
+                <h4 class="text-xl font-bold text-white mb-2">
+                  Deploy Tracking Tags
+                </h4>
+                <p class="text-gray-400 leading-relaxed max-w-xl">
+                  Attach compact tags to assets or provide wearables to
+                  personnel. Tags communicate via MQTT to our positioning
+                  infrastructure.
+                </p>
+              </div>
+            </div>
+
+            <div class="relative flex items-start gap-8 group">
+              <div
+                class="relative z-10 hidden md:flex items-center justify-center w-16 h-16 rounded-xl bg-[#0f172a] border border-gray-800 text-sky-400 transition-colors group-hover:border-sky-500/50"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-7 h-7"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"
+                  />
+                </svg>
+                <span
+                  class="absolute -top-2 -right-2 w-6 h-6 bg-sky-500 text-black text-[10px] font-bold rounded-full flex items-center justify-center shadow-[0_0_10px_rgba(14,165,233,0.5)]"
+                  >03</span
+                >
+              </div>
+              <div class="flex-1 pt-2">
+                <h4 class="text-xl font-bold text-white mb-2">
+                  Define Tracking Zones
+                </h4>
+                <p class="text-gray-400 leading-relaxed max-w-xl">
+                  Draw boundaries around rooms, corridors, and restricted areas.
+                  Set custom properties and access rules for each zone.
+                </p>
+              </div>
+            </div>
+
+            <div class="relative flex items-start gap-8 group">
+              <div
+                class="relative z-10 hidden md:flex items-center justify-center w-16 h-16 rounded-xl bg-[#0f172a] border border-gray-800 text-sky-400 transition-colors group-hover:border-sky-500/50"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="w-7 h-7"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                  />
+                </svg>
+                <span
+                  class="absolute -top-2 -right-2 w-6 h-6 bg-sky-500 text-black text-[10px] font-bold rounded-full flex items-center justify-center shadow-[0_0_10px_rgba(14,165,233,0.5)]"
+                  >04</span
+                >
+              </div>
+              <div class="flex-1 pt-2">
+                <h4 class="text-xl font-bold text-white mb-2">
+                  Monitor in Real-Time
+                </h4>
+                <p class="text-gray-400 leading-relaxed max-w-xl">
+                  View live positions on your dashboard, receive instant alerts,
+                  and analyze movement patterns with powerful reporting tools.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
     <script>
       const entityLayer = document.getElementById("entityLayer");
       const logContainer = document.getElementById("log");
